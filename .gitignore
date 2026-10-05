@@ -1,0 +1,25 @@
+# data and results stay out of the repository
+*.csv
+*.tsv
+*.faa
+*.fna
+*.fa
+*.gbk
+*.gff
+*.gff3
+*.dmnd
+*.treefile
+*.ufboot
+*.log
+*.png
+*.pdf
+*.svg
+!data/**
+logs/
+results/
+work/
+__pycache__/
+*.pyc
+.DS_Store
+.Rhistory
+.ipynb_checkpoints/
