@@ -69,7 +69,7 @@ Export the environments with `conda env export --no-builds -n <env> > envs/<env>
 | Fig. 5 COG enrichment | `TODO` (`workflow/08_function/08_03_cog_enrichment.py`) |
 | Fig. 6 circular genome map | `figures/fig6_circular_genome.py` |
 | Fig. 7 BGC gene maps | `figures/fig7_bgc_gene_maps.py` |
-| Fig. 8 transfers between clusters | `figures/fig8_cluster_transfers.py` |
+| Fig. 8 transfers between clusters | `workflow/12_intra_genus/12_01_cluster_transfers.py` |
 | Fig. S1–S2 BGC overview | `figures/figS1_S2_bgc_overview.py` |
 | Fig. S3 tanglegram | `TODO` |
 | Table 2 DarkHorse comparison | `tables/table2_darkhorse_comparison.py` |
