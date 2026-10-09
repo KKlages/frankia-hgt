@@ -1,0 +1,1 @@
+/user/kilian.klages/miniconda3/envs/bigscape/bin/bigscape cluster --input-dir /data/kilian/stockholm_internship/paper_run/antismash/bigscape_input --output-dir /data/kilian/stockholm_internship/paper_run/bigscape_output --pfam-path /data/kilian/pfam/Pfam-A.hmm --cores 8 --gcf-cutoffs 0.30,0.50,0.70 --classify category --mix --include-singletons --alignment-mode glocal

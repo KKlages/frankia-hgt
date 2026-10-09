@@ -1,0 +1,110 @@
+genome	name
+GCF_902806485.1	Candidatus Frankia alpina AiOr
+GCF_004803575.1	Candidatus Frankia alpina AvVAN
+GCF_902806475.1	Candidatus Frankia nodulisporulans AgTrS
+GCF_902813065.1	Candidatus Frankia nodulisporulans AgUmASH1
+GCF_902812705.1	Candidatus Frankia nodulisporulans AgUmASt1
+GCF_963932095.1	Candidatus Frankia nodulisporulans LS
+GCF_000058485.1	Frankia alni ACN14a
+GCF_900197875.1	Frankia canadensis ARgP5
+GCF_000733325.1	Frankia casuarinae Allo2
+GCF_004405155.1	Frankia casuarinae B2
+GCF_000685765.2	Frankia casuarinae BMG5.23
+GCF_001636575.1	Frankia casuarinae BR
+GCF_001983015.1	Frankia casuarinae CcI156
+GCF_000013345.1	Frankia casuarinae CcI3
+GCF_000503735.2	Frankia casuarinae CcI6
+CeCAU1	Frankia casuarinae CeCAU1
+CeCAU2	Frankia casuarinae CeCAU2
+GCF_000732115.1	Frankia casuarinae CeD
+GCF_002099355.1	Frankia casuarinae Cg70.9
+GCF_001756285.1	Frankia casuarinae CgMI4
+CoBUI1	Frankia casuarinae CoBUI1
+CoWAU3	Frankia casuarinae CoWAU3
+CoWAU4	Frankia casuarinae CoWAU4
+GCF_002099325.1	Frankia casuarinae KB5
+GCF_000611815.2	Frankia casuarinae Thr
+GCF_025403355.1	Frankia gtarii Agncl-10
+GCF_025403375.1	Frankia gtarii Agncl-4
+CcCS1	Frankia pacifica CcCS1
+CcCS3	Frankia pacifica CcCS3
+GCF_977927585.1	Frankia pacifica CcWB2
+GCF_977927595.1	Frankia pacifica CcWB3
+CeRuru	Frankia pacifica CeRuru
+CeTa3	Frankia pacifica CeTa3
+CgARK3	Frankia pacifica CgARK3
+CgJB1	Frankia pacifica CgJB1
+CgJB3	Frankia pacifica CgJB3
+CgKIO3	Frankia pacifica CgKIO3
+CgROS2	Frankia pacifica CgROS2
+GCF_001854725.1	Frankia pacifica CgS1
+CgTRI1	Frankia pacifica CgTRI1
+CgTRI2	Frankia pacifica CgTRI2
+GCF_024519345.1	Frankia sp. ACN10a
+GCF_001414035.1	Frankia sp. ACN1ag
+GCF_023243045.1	Frankia sp. AgB32
+GCF_977968935.1	Frankia sp. AgKG'84/4
+GCF_023243055.1	Frankia sp. AgPm24
+GCF_977968765	Frankia sp. AiPa1
+GCF_023716945.1	Frankia sp. AiPs1
+GCF_019581175.1	Frankia sp. ArI3
+GCF_024519415.1	Frankia sp. AvcI1
+GCF_000262465.1	Frankia sp. QA3
+GCF_023716925.1	Frankia sp. R82
+GCF_025403395.1	Frankia tisae Agncl-18
+GCF_025403405.1	Frankia tisae Agncl-8
+GCF_000948395.1	Frankia torreyi CpI1
+GCF_023242945.1	Frankia umida Ag45/Mut15
+GCF_902812655.1	Candidatus Frankia meridionalis Cppng1
+GCF_900634745.1	Candidatus Protofrankia californiensis Cv1_Ct_nod1
+GCF_900634765.1	Candidatus Protofrankia californiensis Dd1_Dg_nod
+GCF_900634715.1	Candidatus Protofrankia californiensis Dd1_Dg_vc
+GCA_900067225.1	Candidatus Protofrankia californiensis Dg2
+GCF_900635395.1	Candidatus Protofrankia datiscae Cj1_Dg_vc
+GCF_900634755.1	Candidatus Protofrankia datiscae Cm1_Cm_nod
+GCF_000177615.2	Candidatus Protofrankia datiscae Dg1
+GCF_900635385.1	Candidatus Protofrankia datiscae Dg1_Cn_nod2
+GCF_900634705.1	Candidatus Protofrankia datiscae Dg1_Dg_nod2
+Cppng1_Ct_nod	Candidatus Protofrankia meridionalis Cppng1_Ct_nod
+GCF_963555955.1	Candidatus Protofrankia sp. Cas3
+GCF_963555915.1	Candidatus Protofrankia sp. Cas4
+GCF_963555905.1	Candidatus Protofrankia sp. Cas7
+GCF_920888515.1	Candidatus Protofrankia sp. CiP1_Cm_nod1
+GCF_920664355.1	Candidatus Protofrankia sp. CiP1_Cm_nod2
+CixCm3	Candidatus Protofrankia sp. CiP1_Cm_nod3
+CixCm4	Candidatus Protofrankia sp. CiP1_Cm_nod4
+GCF_917627345.1	Candidatus Protofrankia sp. CiP3
+GCF_917627415.1	Candidatus Protofrankia sp. CiP4
+GCF_917627385.1	Candidatus Protofrankia sp. CiT1
+GCF_917627335.1	Candidatus Protofrankia sp. Cj2
+GCF_917627395.1	Candidatus Protofrankia sp. Cj3
+GCF_917627355.1	Candidatus Protofrankia sp. Cj4
+GCF_917627405.1	Candidatus Protofrankia sp. Cj5
+GCF_963555865.1	Candidatus Protofrankia sp. Cr1
+GCF_963555885.1	Candidatus Protofrankia sp. Cr2
+GCA_963555925.1	Candidatus Protofrankia sp. Cr3
+GCF_001017755.1	Protofrankia coriariae BMG5.1
+GCF_001983005.1	Protofrankia coriariae BMG5.30
+GCF_001854655.1	Parafrankia colletiae Cc1.17
+GCF_000373365.1	Parafrankia discariae BCU110501
+GCF_000374165.1	Parafrankia elaeagni BMG5.12
+GCF_001983215.1	Parafrankia irregularis CcI49
+GCF_001536285.1	Parafrankia irregularis DSM 45899
+GCF_001306465.1	Parafrankia irregularis R43
+GCF_000018005.1	Parafrankia soli EAN1pec
+Hr75_v2	Parafrankia soli Hr75.2.1
+GCF_001854695.1	Parafrankia soli NRRL B-16219
+GCF_014895535.1	Parafrankia sp. CH37
+GCF_001636565.1	Parafrankia sp. EI5c
+GCF_000177675.1	Parafrankia sp. EUN1f
+GCF_016786305.1	Frankia nepalensis CN4
+GCF_016786325.1	Frankia nepalensis CN7
+GCF_016786385.1	Frankia nepalensis CNm7
+GCF_016792105.1	Frankia sp. AgB1.8
+GCF_016786355.1	Frankia sp. AgB1.9
+GCF_001983105.1	Pseudofrankia asymbiotica NRRL B-16386
+GCF_000166135.1	Pseudofrankia inefficax EuI1c
+GCF_000235425.2	Pseudofrankia saprophytica CN3
+GCF_001854805.1	Pseudofrankia sp. BMG5.36
+GCF_000966285.1	Pseudofrankia sp. DC12
+GCF_001854645.1	Pseudofrankia sp. EUN1h

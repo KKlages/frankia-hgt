@@ -31,7 +31,7 @@ from matplotlib.patches import FancyArrowPatch, Circle
 import networkx as nx
 
 # --- CONFIGURATION ---
-CLUSTERS_FILE   = "/data/kilian/stockholm_internship/paper_run/phylogeny_part/clusters.txt"
+CLUSTERS_FILE   = "/data/kilian/stockholm_internship/paper_run/phylogeny_part/clusters_final_109.txt"
 TRANSFERS_FILE  = "/data/kilian/stockholm_internship/paper_run/phylogeny_part/category_tables/frankia_internal_transfers.csv"
 
 OUT_MATRIX_CSV  = "cluster_transfer_matrix.csv"
@@ -296,14 +296,17 @@ def main():
     # ── HEATMAP (companion view) ────────────────────────────────────────────
     fig2, ax2 = plt.subplots(figsize=(7, 6), facecolor="white")
     im = ax2.imshow(matrix.values, cmap="YlOrRd")
+
+    # Display labels only: the data keeps the cluster names from clusters.txt
+    DISPLAY = {"Frankia": "Frankia s.str."}
+    display_labels = [DISPLAY.get(c, c) for c in clusters]
+
     ax2.set_xticks(range(len(clusters)))
     ax2.set_yticks(range(len(clusters)))
-    ax2.set_xticklabels(clusters, rotation=45, ha="right")
-    ax2.set_yticklabels(clusters)
+    ax2.set_xticklabels(display_labels, rotation=45, ha="right")
+    ax2.set_yticklabels(display_labels)
     ax2.set_xlabel("Recipient cluster")
     ax2.set_ylabel("Donor cluster")
-    ax2.set_title("Cluster-level HGT transfer counts\n(diagonal = self-loops)",
-                  fontsize=13, fontweight="bold", pad=12)
     for i in range(len(clusters)):
         for j in range(len(clusters)):
             val = matrix.values[i, j]

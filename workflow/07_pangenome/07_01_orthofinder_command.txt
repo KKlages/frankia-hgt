@@ -1,0 +1,1 @@
+/user/kilian.klages/miniconda3/envs/orthofinder_env/bin/orthofinder -f /data/kilian/stockholm_internship/paper_run/database/frankia_faas -t 32 -a 32
