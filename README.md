@@ -1,116 +1,103 @@
-# Horizontal gene transfer in the genus *Frankia*
+# Horizontal gene transfer in the family Frankiaceae
 
-Code for Klages et al. (in prep.), *Horizontal gene transfer in the genus Frankia*.
-The workflow identifies horizontally acquired genes in 109 *Frankia* genomes by
-combining an Alien Index screen with gene tree–species tree reconciliation (AleRax),
-and relates them to biosynthetic gene clusters, mobile genetic elements, the
-pangenome and gene expression.
+Code for Klages K, de Vries S, Pawlowski K. *Horizontal gene transfer in the family Frankiaceae*
+(submitted to *Molecular Biology and Evolution*).
 
+The workflow identifies horizontally acquired genes in 109 genomes of the Frankiaceae
+(*Frankia*, *Candidatus* Protofrankia/*Protofrankia*, *Parafrankia*, *Pseudofrankia*). It combines
+a normalized Alien Index screen against NCBI nr with gene tree–species tree reconciliation in
+AleRax, and relates the acquired genes to donor taxonomy, mobile genetic elements, biosynthetic
+gene clusters (BGCs), the pangenome, functional categories and gene expression.
 
+Data (HGT inventory, annotated genomes, trees, reconciliations, BGC and MGE predictions):
+Zenodo, doi:`<reserved DOI>`. Genome accessions: Supplementary Table S6 of the paper.
 
 ## Repository layout
 
 ```
-config/          paths and thresholds (edit config.sh / config.yaml once)
-envs/            conda environment files, one per tool group
-data/            small inputs: genome list, clusters, Tisa et al. 2016 counts
-workflow/        analysis steps, run in numerical order
-  01_genomes/        download, Bakta annotation, CheckM2
-  02_bgc/            antiSMASH, BiG-SCAPE, BGC gene tables, BGC enrichment
-  03_alien_index/    DIAMOND vs nr + Frankia, Alien Index, donor assemblies
-  04_phylogenies/    donor proteomes, GToTree, species trees, gene families, gene trees
-  05_reconciliation/ AleRax inputs and runs, transfer extraction, family AI, HGT sets
-  06_controls/       negative-control sampling, families, trees, reconciliation, comparison
-  07_pangenome/      OrthoFinder, pangenome classes, Count
-  08_function/       eggNOG-mapper, COG enrichment
-  09_mge/            ISEScan, geNomad, IntegronFinder, MGE proximity
-  10_transcriptomics/ nf-core/rnaseq, expression of HGT and BGC genes
-  11_genome_load/    CheckM2 and genome-size correlations, PGLS
-  12_intra_genus/    transfers between clusters
-  13_donors/         donor genus extraction and NCBI lineages
-figures/         one script per figure (see table below)
-tables/          one script per table
+config/            paths and thresholds (edit config.sh / config.yaml once)
+envs/              conda environment files, one per tool group
+data/              small inputs: genome list, cluster assignments, Tisa et al. (2016) counts
+workflow/          analysis steps, run in numerical order
+  01_genomes/          genome download, Bakta annotation, CheckM2
+  02_bgc/              antiSMASH, BiG-SCAPE, BGC gene tables, BGC enrichment
+  03_alien_index/      DIAMOND against nr + Frankiaceae, Alien Index, donor assemblies
+  04_phylogenies/      donor proteomes, GToTree, species trees, gene families, gene trees
+  05_reconciliation/   AleRax inputs and runs, transfer extraction, family-level AI, HGT sets
+  06_controls/         negative controls: sampling, families, trees, reconciliation, comparison
+  07_pangenome/        OrthoFinder orthogroups, pangenome classes, Count
+  08_function/         eggNOG-mapper, COG enrichment
+  09_mge/              ISEScan, geNomad, IntegronFinder, MGE proximity
+  10_transcriptomics/  nf-core/rnaseq, transcription of HGT and BGC genes
+  11_genome_load/      HGT load per genome and cluster, genome quality and size, PGLS, contig check
+  12_intra_genus/      transfers between clusters
+  13_donors/           donor genus extraction and NCBI lineages
+figures/           one script (or folder) per figure
+tables/            one script per main-text table
+supplement/        Supplementary Tables S1–S7 (Excel and LaTeX)
 ```
 
-Each script states its inputs, outputs and usage in its header, reads paths from
-`config/`, and can be run on its own. SLURM wrappers for the HPC steps are in the
-same folders (`*_slurm.sh`); local versions use GNU Parallel.
+Each script states its inputs, outputs and usage in its header and reads paths from
+`config/`. SLURM wrappers for the HPC steps are in the same folders (`*_slurm.sh`); local
+runs use GNU Parallel.
 
-## Software
+## Key definitions
 
-| Step | Tool | Version | Environment |
-|---|---|---|---|
-| Annotation | Bakta | 1.12.0 (DB ``) | `envs/bakta.yml` |
-| Genome quality | CheckM2 | 1.1.0 | `envs/checkm2.yml` |
-| BGCs | antiSMASH | 8.dev0, commit 56b560a | `envs/antismash.yml` |
-| BGC families | BiG-SCAPE | 2.0.3 | `envs/bigscape.yml` |
-| Similarity search | DIAMOND | 2.1.23 | `envs/main.yml` |
-| Marker genes | GToTree 1.8.19 (HMMER 3.4, MUSCLE 5.1, trimAl 1.5.rev1) | | `envs/gtotree.yml` |
-| Alignment | MAFFT | 7.525 | `envs/gene_trees.yml` |
-| Trees | IQ-TREE | 2.2.5 (gene and per-genome trees), 3.1.3 (reference tree) | `envs/gene_trees.yml` |
-| Reconciliation | AleRax | 1.4.0 | built from source |
-| Orthology | OrthoFinder | 3.0.1b1 | `envs/orthofinder.yml` |
-| Phyletic profiles | Count | `` | Java |
-| Functional annotation | eggNOG-mapper | 2.1.15, DB 5.0.2 | `envs/emapper.yml` |
-| MGEs | ISEScan 1.7.3, geNomad 1.12.0, IntegronFinder 2.0.6 | | `envs/mge.yml` |
-| RNA-seq | nf-core/rnaseq `` (Nextflow 26.04.6) | | `envs/nextflow.yml` |
-| Statistics | Python 3.11 (pandas, SciPy, statsmodels); R 4.5.3 (ape, phylolm) | | `envs/main.yml`, `envs/r_phylo.yml` |
+All thresholds are set in `config/`.
 
-Export the environments with `conda env export --no-builds -n <env> > envs/<env>.yml`.
+- **Candidate:** normalized Alien Index > 0 against NCBI nr plus the 109 Frankiaceae proteomes
+  (11,794 candidates after filtering).
+- **Foreign HGT gene** (n = 6,190): family-level Alien Index > 0 and total transfer frequency
+  *P*<sub>total</sub> ≥ 0.30, with a donor outside the Frankiaceae or an unresolved donor.
+- **Donor-resolved:** a single donor branch with donor-specific frequency *P*<sub>donor</sub> ≥ 0.30
+  (916 foreign HGT genes).
+- **Transfer within the family:** *P*<sub>total</sub> ≥ 0.30 with a Frankiaceae donor branch
+  (497 transfers).
+
+These sets are created once, in `workflow/05_reconciliation/05_06_classify_hgt_sets.py`;
+every later script reads the resulting flags instead of re-deriving them.
 
 ## Figures and tables
 
 | Item | Script |
 |---|---|
-| Fig. 1 species tree | `` (rendered in ``, e.g. iTOL) |
+| Fig. 1 species tree with HGT load | `figures/fig1_itol_datasets.py` (datasets for iTOL) |
 | Fig. 2 classification of candidates | `figures/fig2_decision_tree.py` |
-| Fig. 3 HGT genes per genome | `figures/fig3_hgt_per_genome.py` |
-| Fig. 4 donor taxonomy | `figures/fig4_donor_sunburst.py` |
-| Fig. 5 COG enrichment | `` (`workflow/08_function/08_03_cog_enrichment.py`) |
-| Fig. 6 circular genome map | `figures/fig6_circular_genome.py` |
-| Fig. 7 BGC gene maps | `figures/fig7_bgc_gene_maps.py` |
-| Fig. 8 transfers between clusters | `workflow/12_intra_genus/12_01_cluster_transfers.py` |
-| Fig. S1–S2 BGC overview | `figures/figS1_S2_bgc_overview.py` |
-| Fig. S3 tanglegram | `` |
-| Table 2 DarkHorse comparison | `tables/table2_darkhorse_comparison.py` |
-| Table 3 donor genera | `tables/table3_donor_genera.py` |
-| Table 4 MGE proximity | `workflow/09_mge/09_03_mge_proximity.py` |
-| Table S4 per-gene inventory | `tables/tableS4_gene_inventory.py` |
-| Table S6 Count prevalence classes | `workflow/07_pangenome/07_05_count_prevalence_matched.py` |
+| Fig. 3 donor taxonomy | `figures/fig3_donor_sunburst.py` |
+| Fig. 4 BGCs per genome, BGC categories, COG enrichment | `figures/fig4_bgc_cog_panels.py` |
+| Fig. 5 circular genome map and BGC gene maps | `figures/fig5_circular_genome.py`, `figures/fig5_bgc_gene_maps.py`, `figures/fig5_composite.py` |
+| Fig. 6 transfers between clusters | `workflow/12_intra_genus/12_01_cluster_transfers.py` |
+| Suppl. Fig. S1 tanglegram | `figures/figS1_tanglegram/` |
+| Table 1 comparison with DarkHorse | `tables/table1_darkhorse_comparison.py` |
+| Table 2 donor genera | `tables/table2_donor_genera.py` |
+| Table 3 MGE proximity | `workflow/09_mge/09_03_mge_proximity.py` |
+| Table 4 pangenome categories | `workflow/07_pangenome/07_03_classify_pangenome.py` |
+| Table 5 HGT genes inside BGCs | `workflow/02_bgc/02_06_bgc_enrichment.py` |
+| Suppl. Tables S1–S7 | `supplement/make_supplement_tables.py` |
 
-(Figure numbers follow the current manuscript; update after the final order is fixed.)
+## Software
 
-## Key definitions
+| Step | Tool | Version | Environment |
+|---|---|---|---|
+| Annotation | Bakta | 1.12.0 (DB `<version>`) | `envs/bakta.yml` |
+| Genome quality | CheckM2 | 1.1.0 | `envs/checkm2.yml` |
+| BGCs | antiSMASH | 8.dev0, commit 56b560a | `envs/antismash.yml` |
+| BGC families | BiG-SCAPE | 2.0.3 | `envs/bigscape.yml` |
+| Similarity search | DIAMOND | 2.1.23 | `envs/main.yml` |
+| Marker genes | GToTree (HMMER 3.4, MUSCLE 5.1, trimAl 1.5.rev1) | 1.8.19 | `envs/gtotree.yml` |
+| Alignment | MAFFT | 7.525 | `envs/gene_trees.yml` |
+| Trees | IQ-TREE | 2.2.5 (gene and per-genome trees), 3.1.3 (reference tree) | `envs/gene_trees.yml` |
+| Reconciliation | AleRax | 1.4.0 | built from source |
+| Orthology | OrthoFinder | 3.0.1b1 | `envs/orthofinder.yml` |
+| Phyletic profiles | Count | `<version>` | Java |
+| Functional annotation | eggNOG-mapper | 2.1.15, DB 5.0.2 | `envs/emapper.yml` |
+| MGEs | ISEScan 1.7.3, geNomad 1.12.0, IntegronFinder 2.0.6 | | `envs/mge.yml` |
+| RNA-seq | nf-core/rnaseq 3.26.0 (Nextflow 26.04.6; STAR, Salmon) | | `envs/nextflow.yml` |
+| Statistics | Python 3.11.14 (pandas 3.0.5, NumPy 2.4.2, SciPy 1.17.1, statsmodels 0.15.0); R 4.5.3 (ape 5.8-1, phylolm `<version>`) | | `envs/main.yml`, `envs/r_phylo.yml` |
+| Parallelization | GNU Parallel | 20260722 | `envs/main.yml` |
 
-All thresholds live in `config/`:
+Export an environment with `conda env export --no-builds -n <env> > envs/<env>.yml`.
 
-- Candidate: normalised Alien Index > 0 against NCBI nr plus the 109 *Frankia* proteomes.
-- Foreign HGT gene (n = 6,145): family-level AI > 0 and total transfer frequency ≥ 0.30,
-  donor outside *Frankia* or unresolved.
-- Donor-resolved: a single donor branch with donor-specific frequency ≥ 0.30.
-- Intra-genus transfer: total transfer frequency ≥ 0.30 with a *Frankia* donor branch.
-
-These sets are created once, in `workflow/05_reconciliation/05_06_classify_hgt_sets.py`,
-and every later script reads the resulting flag instead of re-deriving it.
-
-## Scripts still to be added
-
-- [ ] Download and curation of the 109 *Frankia* genomes; header renaming; TaxID map (`all_frankia_with_taxid.tsv`)
-- [ ] nr download and DIAMOND taxonomy map (`merged_taxonmap.tsv.gz`)
-- [ ] The exact DIAMOND command that produced `frankia_vs_combined_fast_v2.tsv`
-- [ ] Reference species tree (GToTree Actinobacteria set + IQ-TREE 3 command)
-- [ ] BiG-SCAPE run command
-- [ ] `alerax_donor_transfer_summary_fixed.csv` (what was fixed?)
-- [ ] Classification into HGT sets / `category_tables/` (`final_hgt_table.csv`, `frankia_internal_transfers.csv`)
-- [ ] OrthoFinder run and `add_orthogroups.py`
-- [ ] Count input and run command
-- [ ] eggNOG-mapper run and COG enrichment
-- [ ] ISEScan / geNomad / IntegronFinder runs and MGE BED construction
-- [ ] Recalculation of the Alien Index for the negative controls (`control_ai_recalculated.csv`)
-- [ ] CheckM2 and genome-size correlations (`checkm2_vs_hgt_count.csv`) and `pgls_hgt_load.R`
-- [ ] Donor genus extraction (`extract_donor_genus.py`)
-- [ ] Assembly-proxy statistic (54.9%) and `protein_to_exact_assembly_mapping.csv`
-- [ ] Tanglegram (Fig. S3)
 
 ## License
 
