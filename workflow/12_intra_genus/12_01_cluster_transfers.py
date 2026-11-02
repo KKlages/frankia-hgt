@@ -298,7 +298,7 @@ def main():
     im = ax2.imshow(matrix.values, cmap="YlOrRd")
 
     # Display labels only: the data keeps the cluster names from clusters.txt
-    DISPLAY = {"Frankia": "Frankia s.str."}
+    DISPLAY = {"Frankia": "Frankia"}
     display_labels = [DISPLAY.get(c, c) for c in clusters]
 
     ax2.set_xticks(range(len(clusters)))

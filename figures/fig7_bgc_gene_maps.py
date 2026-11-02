@@ -16,7 +16,7 @@ HGT definition (v2):
       Donor_Transfer_Probability <  0.30  -> "Suspected donor",  name from
                                               the 'best_blast_hit_species' column
     Both are real species/strain names already, taken directly from the
-    master CSV — no accession-to-name lookup is needed or used anymore.
+    master CSV — no accession-to-name lookup is needed for donors.
 
 HGT markers (▲) are color-coded by donor name (Confirmed_donor and Suspected
 donor share the same colour space, so the same donor always gets the same
@@ -24,6 +24,15 @@ colour regardless of which confidence tier it's in). Confidence is instead
 shown via marker/border style:
   - Confirmed_donor : filled triangle, solid coloured gene border
   - Suspected donor  : hollow triangle, dashed coloured gene border
+
+v2.1:
+  - Host genome names in the titles come from NAMES_FILE (the updated name
+    list, e.g. "... Dd1_Dg_nod"), then GENOME_NAME_OVERRIDE, and only fall back
+    to the genome_name column of all_bgcs_mapped.tsv.
+  - Larger fonts (FONT SIZES block). TITLE_FS = 18 matches the circular genome
+    map, so both headlines are identical in the composite figure.
+  - T/D/AI boxes that would overlap are stacked with a leader line.
+  - Legend split into gene functions (one row) and donors (below).
 
 Output: High-res SVG files suitable for publication/reports.
 """
@@ -38,15 +47,30 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
 import matplotlib.patches as mpatches
 from matplotlib.lines import Line2D
+from matplotlib.transforms import offset_copy
 import matplotlib.ticker as ticker
 from Bio import SeqIO
 
 # ─────────────────────────── CONFIGURATION ───────────────────────────────────
-BGC_TSV       = "/data/kilian/stockholm_internship/paper_run/bigscape_output/bigscape_summary/all_bgcs_mapped.tsv"
+BGC_TSV        = "/data/kilian/stockholm_internship/paper_run/bigscape_output/bigscape_summary/all_bgcs_mapped.tsv"
 MASTER_HGT_CSV = "/data/kilian/stockholm_internship/paper_run/phylogeny_part/category_tables/hgt_classified.csv"
-OUT_DIR       = "linear_bgc_plots"
-TOP_N         = 40    # Top 40 BGCs sorted by total number of reconciled HGT genes (HGT_gene == 1)
+NAMES_FILE     = "/data/kilian/stockholm_internship/paper_run/visualization/genome_name_list_updated.txt"
+OUT_DIR        = "linear_bgc_plots"
+TOP_N          = 40    # Top 40 BGCs sorted by total number of reconciled HGT genes (HGT_gene == 1)
 DONOR_PROB_CUTOFF = 0.30  # Donor_Transfer_Probability threshold: Confirmed_donor vs. Suspected donor
+
+# Manual display names (accession WITHOUT version -> name); these win over NAMES_FILE.
+# e.g. {"GCF_900634765": "Dd1_Dg_nod"} for the short strain name only.
+GENOME_NAME_OVERRIDE = {
+}
+
+# ── FONT SIZES (pt) ──────────────────────────────────────────────────────────
+TITLE_FS   = 18     # headline; identical to TITLE_FS in fig6_circular_genome.py
+LABEL_FS   = 14     # x-axis label
+TICK_FS    = 12     # x-axis tick labels
+LEGEND_FS  = 12
+ANNOT_FS   = 9.5    # T / D / AI boxes above HGT genes
+MARKER_SZ  = 13     # HGT triangle
 
 os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -59,11 +83,35 @@ COLOR_MAP = {
     "other":                    "#BDC3C7"   # Grey
 }
 
-# ─────────────────────────── DRAWING FUNCTION ──────────────────────────────
+FIGSIZE = (14, 5.0)
+Y_BASE  = 0.5
+ARROW_H = 0.4
+Y_LIM   = (-0.1, 1.1)
+AX_RECT = (0.125, 0.11, 0.775, 0.77)   # matplotlib default; used to convert data <-> points
+
+
+# ─────────────────────────── NAME LOOKUP ─────────────────────────────────────
+def base(x):
+    return re.sub(r"\.\d+$", "", str(x).strip())
+
+
+def load_names(path):
+    names = {}
+    if not os.path.exists(path):
+        print(f"⚠️  {path} not found - genome names fall back to all_bgcs_mapped.tsv")
+        return names
+    for line in open(path):
+        parts = re.split(r"\t|,", line.strip(), maxsplit=1)
+        if len(parts) == 2 and parts[0].lower() not in {"genome", "genome_id", "id"}:
+            names[base(parts[0])] = parts[1].strip()
+    print(f"Loaded {len(names)} genome names from {path}")
+    return names
+
+
+# ─────────────────────────── DRAWING FUNCTIONS ───────────────────────────────
 def draw_gene_arrow(ax, start, end, strand, gene_kind, is_hgt, confidence,
-                     total_prob=0.0, donor_prob=0.0, ai_val=0.0, donor_color='#2C3E50',
-                     y_base=0.5, height=0.4):
-    """Draws a single gene as a directional arrow polygon.
+                    donor_color='#2C3E50', y_base=Y_BASE, height=ARROW_H):
+    """Draws a single gene as a directional arrow polygon (plus HGT triangle).
 
     confidence: None (not HGT), "Confirmed_donor", or "Suspected_donor".
     """
@@ -95,40 +143,64 @@ def draw_gene_arrow(ax, start, end, strand, gene_kind, is_hgt, confidence,
     linestyle = 'solid'
     if confidence == "Confirmed_donor":
         edgecolor = donor_color
-        linewidth = 1.6
-        linestyle = 'solid'
+        linewidth = 1.8
     elif confidence == "Suspected_donor":
         edgecolor = donor_color
-        linewidth = 1.3
+        linewidth = 1.5
         linestyle = 'dashed'
 
-    poly = Polygon(points, facecolor=color, edgecolor=edgecolor, linewidth=linewidth,
-                    linestyle=linestyle, zorder=3)
-    ax.add_patch(poly)
+    ax.add_patch(Polygon(points, facecolor=color, edgecolor=edgecolor, linewidth=linewidth,
+                         linestyle=linestyle, zorder=3))
 
-    # Every HGT gene (HGT_gene == 1) gets the marker + textbox, regardless of donor confidence
+    # Every HGT gene gets the marker: filled for Confirmed_donor, hollow for Suspected_donor
     if is_hgt:
-        midpoint = start + (length / 2)
-
-        # 1. HGT Marker (Triangle pointing up): filled for Confirmed_donor, hollow for Suspected_donor
         if confidence == "Confirmed_donor":
-            marker_face = donor_color
-            marker_edge = 'black'
-            marker_ew = 0.5
+            face, edge, ew = donor_color, 'black', 0.6
         else:
-            marker_face = 'white'
-            marker_edge = donor_color
-            marker_ew = 1.6
+            face, edge, ew = 'white', donor_color, 1.8
+        ax.plot(start + length / 2, y_base - height/2 - 0.15, marker='^',
+                markerfacecolor=face, markeredgecolor=edge,
+                markeredgewidth=ew, markersize=MARKER_SZ, zorder=4)
 
-        ax.plot(midpoint, y_base - height/2 - 0.15, marker='^',
-                markerfacecolor=marker_face, markeredgecolor=marker_edge,
-                markeredgewidth=marker_ew, markersize=10, zorder=4)
 
-        # 2. Text Box annotation above the gene arrow showing T (transfer prob), D (donor prob), and AI (alien index)
-        ax.text(midpoint, y_base + height/2 + 0.14, f"T: {total_prob:.2f}\nD: {donor_prob:.2f}\nAI: {ai_val:.2f}",
-                ha="center", va="bottom", fontsize=6.5, fontweight="bold", color="#111111",
-                bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor=donor_color, alpha=0.9, lw=0.8),
-                zorder=5)
+# Annotation box geometry in points (3 lines of bold text + padding)
+ANNOT_W_PT   = 5.6 * ANNOT_FS + 4
+ANNOT_H_PT   = 4.0 * ANNOT_FS
+ANNOT_GAP_PT = 3
+ANNOT_OFFSET = 6     # distance between arrow top and the first box
+
+
+def assign_annotation_levels(hgt_genes, bp_per_pt):
+    """Greedy stacking: boxes that would overlap horizontally go one level up."""
+    half_w = ANNOT_W_PT / 2 * bp_per_pt
+    gap = ANNOT_GAP_PT * bp_per_pt
+    level_right = []
+    levels = {}
+    for g in sorted(hgt_genes, key=lambda g: (g['start'] + g['end']) / 2):
+        mid = (g['start'] + g['end']) / 2
+        for lvl, right in enumerate(level_right):
+            if mid - half_w > right + gap:
+                level_right[lvl] = mid + half_w
+                levels[g['locus_tag']] = lvl
+                break
+        else:
+            level_right.append(mid + half_w)
+            levels[g['locus_tag']] = len(level_right) - 1
+    return levels, len(level_right)
+
+
+def draw_annotation(ax, g, level, donor_color):
+    mid = (g['start'] + g['end']) / 2
+    dy = ANNOT_OFFSET + level * (ANNOT_H_PT + ANNOT_GAP_PT)
+    arrowprops = (dict(arrowstyle='-', lw=0.7, color=donor_color, shrinkA=0, shrinkB=0)
+                  if level > 0 else None)
+    ax.annotate(f"T: {g['total_prob']:.2f}\nD: {g['donor_prob']:.2f}\nAI: {g['ai_val']:.2f}",
+                xy=(mid, Y_BASE + ARROW_H / 2), xytext=(0, dy), textcoords='offset points',
+                ha="center", va="bottom", fontsize=ANNOT_FS, fontweight="bold", color="#111111",
+                bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor=donor_color,
+                          alpha=0.95, lw=0.9),
+                arrowprops=arrowprops, zorder=5)
+
 
 # ─────────────────────────── DATA PROCESSING ───────────────────────────────
 print("Loading BGC and reconciled HGT data...")
@@ -138,17 +210,22 @@ if not os.path.exists(MASTER_HGT_CSV):
 bgc_df = pd.read_csv(BGC_TSV, sep="\t")
 hgt_master_df = pd.read_csv(MASTER_HGT_CSV)
 
-# Index master HGT table by (Genome, Protein) for fast checking.
-# Column names match the actual master CSV header, including the columns added
-# for the v2 HGT definition: HGT_gene, donor_species, best_blast_hit_species.
+name_list = load_names(NAMES_FILE)
+
+
+def display_name(accession, fallback):
+    """Override > updated name list > genome_name in all_bgcs_mapped.tsv."""
+    b = base(accession)
+    return GENOME_NAME_OVERRIDE.get(b) or name_list.get(b) or str(fallback)
+
+
 hgt_master_df['Genome'] = hgt_master_df['Genome'].astype(str)
 hgt_master_df['Protein'] = hgt_master_df['Protein'].astype(str)
 hgt_master_df['HGT_gene'] = pd.to_numeric(hgt_master_df['HGT_gene'], errors='coerce')
 
 hgt_lookup = {}
 for _, row in hgt_master_df.iterrows():
-    key = (row['Genome'], row['Protein'])
-    hgt_lookup[key] = {
+    hgt_lookup[(row['Genome'], row['Protein'])] = {
         'HGT_gene': row['HGT_gene'],
         'AI_Value': row['Norm_Alien_Index_Family'],                    # normalized family-level alien index (0-1 scale)
         'Total_Transfer_Probability': row['Total_Transfer_Probability'],
@@ -157,7 +234,6 @@ for _, row in hgt_master_df.iterrows():
         'Best_Blast_Hit_Species': row['best_blast_hit_species'],       # used when Suspected_donor
     }
 
-# Scan all BGCs to map genes and count reconciled HGTs
 print("Scanning BGCs for reconciled HGT overlaps...")
 bgc_candidates = []
 
@@ -165,17 +241,16 @@ for _, row in bgc_df.iterrows():
     gbk_path = row['gbk_path']
     genome_id = row['genome_id']
 
-    if not os.path.exists(gbk_path): continue
-
+    if not os.path.exists(gbk_path):
+        continue
     try:
         record = SeqIO.read(gbk_path, 'genbank')
     except Exception:
         continue
 
-    bgc_hgt_count = 0            # total genes with HGT_gene == 1
-    bgc_confirmed_donor_count = 0  # subset with Confirmed_donor
+    bgc_hgt_count = 0               # total genes with HGT_gene == 1
+    bgc_confirmed_donor_count = 0   # subset with Confirmed_donor
     bgc_genes = []
-
     region_id = os.path.basename(gbk_path).replace('.gbk', '')
 
     for feat in record.features:
@@ -183,14 +258,11 @@ for _, row in bgc_df.iterrows():
             lt = feat.qualifiers['locus_tag'][0]
             gene_kind = feat.qualifiers.get('gene_kind', ['other'])[0]
 
-            hgt_key = (genome_id, lt)
-            info = hgt_lookup.get(hgt_key)
+            info = hgt_lookup.get((genome_id, lt))
             is_hgt = info is not None and info['HGT_gene'] == 1
 
-            confidence = None   # None, "Confirmed_donor", or "Suspected_donor"
-            total_prob = 0.0
-            donor_prob = 0.0
-            ai_val = 0.0
+            confidence = None
+            total_prob = donor_prob = ai_val = 0.0
             donor = "Unknown"
 
             if is_hgt:
@@ -225,7 +297,8 @@ for _, row in bgc_df.iterrows():
     if bgc_hgt_count > 0:
         bgc_candidates.append({
             'bgc_id': row['bgc_id'],
-            'genome': row['genome_name'],
+            'genome_id': str(genome_id),
+            'genome': display_name(genome_id, row['genome_name']),
             'product': row['product'],
             'region_id': region_id,
             'hgt_count': bgc_hgt_count,
@@ -234,70 +307,71 @@ for _, row in bgc_df.iterrows():
             'length': len(record.seq)
         })
 
-# Sort by total reconciled HGT genes (HGT_gene == 1) and take the top N
 bgc_candidates.sort(key=lambda x: x['hgt_count'], reverse=True)
 top_bgcs = bgc_candidates[:TOP_N]
 
 print(f"Found {len(bgc_candidates)} BGCs containing reconciled HGT genes.")
-print(f"Rendering linear plots for the top {len(top_bgcs)}...")
+print(f"Rendering linear plots for the top {len(top_bgcs)}...\n")
+print(f"{'rank':<5} {'genome_id':<18} {'name in title':<50} region")
 
 # ─────────────────────────── PLOTTING LOOP ─────────────────────────────────
 for i, bgc in enumerate(top_bgcs, 1):
     product = bgc['product']
     genes = bgc['genes']
     region = bgc['region_id']
+    print(f"{i:<5} {bgc['genome_id']:<18} {bgc['genome']:<50} {region}")
 
-    # Donors from ALL HGT genes in this BGC, confirmed or suspected — they share one
-    # colour space so the same donor name always gets the same colour either way.
+    # Donors from ALL HGT genes in this BGC, confirmed or suspected — one shared colour space
     hgt_genes_here = [g for g in genes if g['is_hgt']]
     unique_donors = sorted(set(g['donor'] for g in hgt_genes_here))
 
-    # Map each donor to a distinct color (using tab20 palette for high contrast)
     cmap = plt.get_cmap('tab20')
     donor_colors = {}
-
-    # Intercept "Unknown" (donor name missing from both source columns) to force grey
     palette_donors = [d for d in unique_donors if d != "Unknown"]
     if "Unknown" in unique_donors:
         donor_colors["Unknown"] = "#7F8C8D"
-
     for j, donor in enumerate(palette_donors):
         donor_colors[donor] = cmap(j % 20)
 
-    # Taller figure to comfortably fit the top gene annotations and legend
-    fig, ax = plt.subplots(figsize=(14, 4.8), facecolor='white')
+    fig = plt.figure(figsize=FIGSIZE, facecolor='white')
+    ax = fig.add_axes(AX_RECT)
 
-    # Determine bounds
-    min_start = min([g['start'] for g in genes])
-    max_end = max([g['end'] for g in genes])
+    min_start = min(g['start'] for g in genes)
+    max_end = max(g['end'] for g in genes)
     padding = (max_end - min_start) * 0.05
+    x0, x1 = min_start - padding, max_end + padding
 
-    ax.set_xlim(min_start - padding, max_end + padding)
-    ax.set_ylim(-0.1, 1.1)
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(*Y_LIM)
+    ax.plot([x0, x1], [Y_BASE, Y_BASE], color='#BDC3C7', linewidth=2, zorder=1)
 
-    # Draw backbone line
-    ax.plot([min_start - padding, max_end + padding], [0.5, 0.5], color='#BDC3C7', linewidth=2, zorder=1)
-
-    # Draw genes
     for g in genes:
-        dc = donor_colors.get(g['donor'], '#2C3E50')  # Fallback color if no donor
-        draw_gene_arrow(
-            ax, g['start'], g['end'], g['strand'], g['gene_kind'],
-            is_hgt=g['is_hgt'], confidence=g['confidence'],
-            total_prob=g['total_prob'], donor_prob=g['donor_prob'],
-            ai_val=g['ai_val'], donor_color=dc
-        )
+        draw_gene_arrow(ax, g['start'], g['end'], g['strand'], g['gene_kind'],
+                        is_hgt=g['is_hgt'], confidence=g['confidence'],
+                        donor_color=donor_colors.get(g['donor'], '#2C3E50'))
 
-    # Formatting axes
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
-    ax.spines['left'].set_visible(False)
+    # T / D / AI boxes for every HGT gene, stacked where neighbours would overlap
+    ax_w_pt = AX_RECT[2] * FIGSIZE[0] * 72
+    ax_h_pt = AX_RECT[3] * FIGSIZE[1] * 72
+    levels, n_levels = assign_annotation_levels(hgt_genes_here, (x1 - x0) / ax_w_pt)
+    for g in hgt_genes_here:
+        draw_annotation(ax, g, levels[g['locus_tag']], donor_colors.get(g['donor'], '#2C3E50'))
+
+    # Room between arrow tops and the axes top; push the title up if the boxes need more
+    room_pt = (Y_LIM[1] - (Y_BASE + ARROW_H / 2)) / (Y_LIM[1] - Y_LIM[0]) * ax_h_pt
+    need_pt = ANNOT_OFFSET + n_levels * (ANNOT_H_PT + ANNOT_GAP_PT)
+    title_pad = 15 + max(0.0, need_pt - room_pt)
+
+    for s in ('top', 'right', 'left'):
+        ax.spines[s].set_visible(False)
     ax.get_yaxis().set_visible(False)
+    ax.tick_params(axis='x', labelsize=TICK_FS)
 
-    ax.set_xlabel(f"Genomic Position (bp) within {region}", fontsize=11, fontweight='bold', color="#333333", labelpad=12)
+    ax.set_xlabel(f"Genomic Position (bp) within {region}", fontsize=LABEL_FS, fontweight='bold',
+                  color="#333333", labelpad=12)
     ax.xaxis.set_major_formatter(ticker.StrMethodFormatter('{x:,.0f}'))
 
-    # --- BUILD DYNAMIC LEGEND ---
+    # --- LEGENDS: gene functions on one row, donors below ---
     base_legend = [
         mpatches.Patch(facecolor=COLOR_MAP["biosynthetic"], edgecolor='black', label='Biosynthetic (Core)'),
         mpatches.Patch(facecolor=COLOR_MAP["biosynthetic-additional"], edgecolor='black', label='Biosynthetic (Add.)'),
@@ -308,36 +382,38 @@ for i, bgc in enumerate(top_bgcs, 1):
 
     donor_legend = []
     for d in unique_donors:
-        # Truncate exceptionally long donor names so the legend remains neat
         display_donor = (d[:35] + '...') if len(d) > 35 else d
-        # A donor may appear as Confirmed in one gene and Suspected in another within
-        # the same BGC; show it once per confidence tier actually present here.
+        # A donor may be Confirmed in one gene and Suspected in another; show each tier present
         tiers_present = sorted(set(g['confidence'] for g in hgt_genes_here if g['donor'] == d))
         for tier in tiers_present:
             if tier == "Confirmed_donor":
-                label_str = f"Confirmed donor: {display_donor}"
                 donor_legend.append(Line2D([0], [0], marker='^', color='w', markerfacecolor=donor_colors[d],
-                                           markeredgecolor='black', markersize=10, label=label_str))
+                                           markeredgecolor='black', markersize=MARKER_SZ * 0.85,
+                                           label=f"Confirmed donor: {display_donor}"))
             else:
-                label_str = f"Suspected donor: {display_donor}"
                 donor_legend.append(Line2D([0], [0], marker='^', color='w', markerfacecolor='white',
                                            markeredgecolor=donor_colors[d], markeredgewidth=1.6,
-                                           markersize=10, label=label_str))
+                                           markersize=MARKER_SZ * 0.85,
+                                           label=f"Suspected donor: {display_donor}"))
 
-    legend_elements = base_legend + donor_legend
+    below_axis = 3.5 + 3.5 + TICK_FS * 1.2 + 12 + LABEL_FS * 1.2 + 10
+    leg1 = ax.legend(handles=base_legend, loc='upper center', bbox_to_anchor=(0.5, 0),
+                     bbox_transform=offset_copy(ax.transAxes, fig=fig, y=-below_axis, units="points"),
+                     ncol=5, frameon=False, fontsize=LEGEND_FS, handlelength=1.4, columnspacing=1.5)
+    if donor_legend:
+        ax.add_artist(leg1)
+        ax.legend(handles=donor_legend, loc='upper center', bbox_to_anchor=(0.5, 0),
+                  bbox_transform=offset_copy(ax.transAxes, fig=fig, y=-(below_axis + LEGEND_FS * 2.2),
+                                             units="points"),
+                  ncol=min(2, len(donor_legend)), frameon=False, fontsize=LEGEND_FS,
+                  handlelength=1.4, columnspacing=1.5)
 
-    # Draw legend
-    ax.legend(handles=legend_elements, loc='upper center', bbox_to_anchor=(0.5, -0.40),
-              ncol=4, frameon=False, fontsize=9)
-
-    # Title
     ax.set_title(f"{bgc['genome']} — {product} BGC\nRegion: {region} | {bgc['hgt_count']} Reconciled HGT genes "
                  f"({bgc['confirmed_donor_count']} confirmed donor)",
-                 fontsize=14, fontweight='bold', pad=15)
+                 fontsize=TITLE_FS, fontweight='bold', pad=title_pad)
 
     out_file = os.path.join(OUT_DIR, f"linear_BGC_rank{i:02d}_{region}.svg")
-    plt.tight_layout()
-    plt.savefig(out_file, format='svg', bbox_inches='tight')
-    plt.close()
+    fig.savefig(out_file, format='svg', bbox_inches='tight')
+    plt.close(fig)
 
 print(f"\n✅ Done! Check the '{OUT_DIR}' folder for publication SVG plots.")
