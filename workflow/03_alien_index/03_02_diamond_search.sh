@@ -14,7 +14,7 @@ conda activate antismash_env
 
 WS="/mnt/ceph-ssd/workspaces/ws/scc_ubmg_devries/u17306-diamond_nr_db"
 DB="$WS/combined_tax.dmnd"
-QUERY="/mnt/ceph-ssd/workspaces/ws/scc_ubmg_devries/u17306-diamond_nr_db/frankia_vs_combined_v3.tsv"
+QUERY="/mnt/ceph-ssd/workspaces/ws/scc_ubmg_devries/u17306-diamond_nr_db/frankia_vs_combined_v2.tsv"
 OUTPUT_DIR="/mnt/ceph-hdd/projects/scc_ubmg_devries/KKlages/results/combined_hgt"
 
 mkdir -p "$OUTPUT_DIR" logs
