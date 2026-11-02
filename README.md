@@ -6,7 +6,7 @@ combining an Alien Index screen with gene tree–species tree reconciliation (Al
 and relates them to biosynthetic gene clusters, mobile genetic elements, the
 pangenome and gene expression.
 
-Archived version: Zenodo DOI `TODO`.
+
 
 ## Repository layout
 
@@ -40,7 +40,7 @@ same folders (`*_slurm.sh`); local versions use GNU Parallel.
 
 | Step | Tool | Version | Environment |
 |---|---|---|---|
-| Annotation | Bakta | 1.12.0 (DB `TODO`) | `envs/bakta.yml` |
+| Annotation | Bakta | 1.12.0 (DB ``) | `envs/bakta.yml` |
 | Genome quality | CheckM2 | 1.1.0 | `envs/checkm2.yml` |
 | BGCs | antiSMASH | 8.dev0, commit 56b560a | `envs/antismash.yml` |
 | BGC families | BiG-SCAPE | 2.0.3 | `envs/bigscape.yml` |
@@ -50,10 +50,10 @@ same folders (`*_slurm.sh`); local versions use GNU Parallel.
 | Trees | IQ-TREE | 2.2.5 (gene and per-genome trees), 3.1.3 (reference tree) | `envs/gene_trees.yml` |
 | Reconciliation | AleRax | 1.4.0 | built from source |
 | Orthology | OrthoFinder | 3.0.1b1 | `envs/orthofinder.yml` |
-| Phyletic profiles | Count | `TODO` | Java |
+| Phyletic profiles | Count | `` | Java |
 | Functional annotation | eggNOG-mapper | 2.1.15, DB 5.0.2 | `envs/emapper.yml` |
 | MGEs | ISEScan 1.7.3, geNomad 1.12.0, IntegronFinder 2.0.6 | | `envs/mge.yml` |
-| RNA-seq | nf-core/rnaseq `TODO` (Nextflow 26.04.6) | | `envs/nextflow.yml` |
+| RNA-seq | nf-core/rnaseq `` (Nextflow 26.04.6) | | `envs/nextflow.yml` |
 | Statistics | Python 3.11 (pandas, SciPy, statsmodels); R 4.5.3 (ape, phylolm) | | `envs/main.yml`, `envs/r_phylo.yml` |
 
 Export the environments with `conda env export --no-builds -n <env> > envs/<env>.yml`.
@@ -62,16 +62,16 @@ Export the environments with `conda env export --no-builds -n <env> > envs/<env>
 
 | Item | Script |
 |---|---|
-| Fig. 1 species tree | `TODO` (rendered in `TODO`, e.g. iTOL) |
+| Fig. 1 species tree | `` (rendered in ``, e.g. iTOL) |
 | Fig. 2 classification of candidates | `figures/fig2_decision_tree.py` |
 | Fig. 3 HGT genes per genome | `figures/fig3_hgt_per_genome.py` |
 | Fig. 4 donor taxonomy | `figures/fig4_donor_sunburst.py` |
-| Fig. 5 COG enrichment | `TODO` (`workflow/08_function/08_03_cog_enrichment.py`) |
+| Fig. 5 COG enrichment | `` (`workflow/08_function/08_03_cog_enrichment.py`) |
 | Fig. 6 circular genome map | `figures/fig6_circular_genome.py` |
 | Fig. 7 BGC gene maps | `figures/fig7_bgc_gene_maps.py` |
 | Fig. 8 transfers between clusters | `workflow/12_intra_genus/12_01_cluster_transfers.py` |
 | Fig. S1–S2 BGC overview | `figures/figS1_S2_bgc_overview.py` |
-| Fig. S3 tanglegram | `TODO` |
+| Fig. S3 tanglegram | `` |
 | Table 2 DarkHorse comparison | `tables/table2_darkhorse_comparison.py` |
 | Table 3 donor genera | `tables/table3_donor_genera.py` |
 | Table 4 MGE proximity | `workflow/09_mge/09_03_mge_proximity.py` |
