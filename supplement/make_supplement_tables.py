@@ -91,23 +91,25 @@ LOAD_TEX = {"Frankia s. str.": r"\textit{Frankia} s.\,str.", "Ca. Protofrankia":
 
 # Supplementary tables under their current (old) numbers S1-S6. With --manuscript they are
 # renumbered in the order of their first citation in the manuscript.
-TABLE_KEYS = ["sweep", "expression", "genomes", "inventory", "cog", "count", "load"]   # fixed: labels tab:S1-S7, table_S3/S5/S7.tex
+TABLE_KEYS = ["sweep", "expression", "genomes", "inventory", "cog", "count", "load", "bgcs"]   # fixed: labels tab:S1-S8, table_S3/S5/S7/S8.tex
 CURRENT = list(TABLE_KEYS)       # what S1..S6 currently mean in the manuscript; set with --numbering
 SHEET_TITLE = {"sweep": "threshold sweep", "expression": "EuI1c expression", "genomes": "genomes",
                "inventory": "gene inventory", "cog": "COG enrichment", "count": "Count prevalence",
-               "load": "HGT load per cluster"}
+               "load": "HGT load per cluster", "bgcs": "BGCs per genome"}
 LIST_TEXT = {"sweep": "threshold sweep", "expression": "EuI1c BGC and HGT expression",
              "genomes": "genome list with accessions, CheckM2 statistics and genome sizes",
              "inventory": "per-gene HGT inventory", "cog": "COG enrichment",
              "count": r"\textit{Count} gains by prevalence class",
-             "load": "HGT load per cluster and robustness to misbinned contigs"}
+             "load": "HGT load per cluster and robustness to misbinned contigs",
+             "bgcs": "BGCs per genome and category"}
 CONTENTS_TEXT = {"sweep": "Transfer support of candidates and negative controls across thresholds",
                  "expression": r"Transcription of BGC genes and foreign HGT genes in \textit{P.~inefficax} EuI1c",
                  "genomes": r"The 109 \textit{Frankia} genomes analysed",
                  "inventory": "Per-gene inventory of all 11,794 candidates (Excel file)",
                  "cog": "COG functional category enrichment among foreign HGT genes",
                  "count": r"Repeated gains inferred by \textit{Count} by prevalence class",
-                 "load": "HGT load per cluster, per genome and per 1,000 genes, and robustness to misbinned contigs"}
+                 "load": "HGT load per cluster, per genome and per 1,000 genes, and robustness to misbinned contigs",
+                 "bgcs": "Number of BGCs per genome and category (Excel file)"}
 REF_RE = re.compile(r"(Tables?(?:~|\s+))S([1-9])\b")
 
 
@@ -167,8 +169,8 @@ def reorder_supplement(tex, new):
     if not blocks:
         print("Supplement: no table blocks found")
         return tex
-    for k in ("genomes", "cog", "load"):                 # tables written by this script as table_S<i>.tex
-        if k not in blocks:
+    for k in ("genomes", "cog", "load", "bgcs"):         # tables written by this script as table_S<i>.tex
+        if k not in blocks and k in new:
             i = TABLE_KEYS.index(k) + 1
             block = (f"\\IfFileExists{{table_S{i}.tex}}{{\\input{{table_S{i}.tex}}}}{{%\n\\begin{{table}}[htbp]"
                      f"\\caption{{{CONTENTS_TEXT[k]}.}}\\label{{tab:S{i}}}\\end{{table}}}}")
@@ -279,6 +281,7 @@ def main():
     ap.add_argument("--expression")
     ap.add_argument("--cog")
     ap.add_argument("--outdir", default="supplement")
+    ap.add_argument("--bgc-table", help="BGCs per genome and category (bgcs_per_genome_per_class.tsv)")
     ap.add_argument("--hgt-where-dir", help="folder with the outputs of hgt_where.py (hgt_where_*.tsv, "
                                              "hgt_on_dominated_contigs.tsv)")
     ap.add_argument("--manuscript", help="manuscript .tex: number the tables in the order they are cited there")
@@ -289,11 +292,16 @@ def main():
                                         "(printed at the end of each run; default: the original numbering)")
     a = ap.parse_args()
 
+    for flag, path in (("--manuscript", a.manuscript), ("--supp-tex", a.supp_tex), ("--classified", a.classified),
+                       ("--counts", a.counts), ("--checkm2", a.checkm2), ("--clusters", a.clusters),
+                       ("--names", a.names), ("--expression", a.expression), ("--cog", a.cog)):
+        if path and not Path(path).is_file():
+            raise SystemExit(f"ERROR: {flag} file not found: {path}")
     if a.numbering:
         keys = [k.strip() for k in a.numbering.split(",")]
-        if sorted(keys) != sorted(TABLE_KEYS):
-            raise SystemExit(f"--numbering must list each of {', '.join(TABLE_KEYS)} once")
-        CURRENT[:] = keys
+        if len(set(keys)) != len(keys) or not set(keys) <= set(TABLE_KEYS):
+            raise SystemExit(f"--numbering must list tables from {', '.join(TABLE_KEYS)}, each at most once")
+        CURRENT[:] = keys + [k for k in TABLE_KEYS if k not in keys]      # tables not yet numbered come last
     table_order = citation_order(open(a.manuscript).read()) if a.manuscript else list(CURRENT)
     NEW = {k: i + 1 for i, k in enumerate(table_order)}
     if a.manuscript:
@@ -313,7 +321,7 @@ def main():
         notes["expression"] = ("Expression (TPM) of genes of P. inefficax EuI1c (PRJNA271168); "
                                         "genes with TPM > 1 in at least one sample count as transcribed.")
     else:
-        print("S2: --expression not given or not found; sheet skipped")
+        print("Expression table: --expression not given or not found; sheet skipped")
 
     # S3 genome list
     if a.counts and Path(a.counts).is_file():
@@ -340,9 +348,9 @@ def main():
             t = t.merge(q[["key"] + list(keep)].rename(columns=keep), on="key", how="left")
             miss = int(t["Completeness"].isna().sum())
             if miss:
-                print(f"S3: {miss} genomes without a CheckM2 entry")
+                print(f"Genome table: {miss} genomes without a CheckM2 entry")
         else:
-            print("S3: --checkm2 not given; completeness and contamination left empty")
+            print("Genome table: --checkm2 not given; completeness and contamination left empty")
             t["Completeness"] = t["Contamination"] = pd.NA
         if "Genome_Size" in t and t["Genome_Size"].notna().any():
             t["size_mb"] = pd.to_numeric(t["Genome_Size"], errors="coerce") / 1e6
@@ -350,7 +358,7 @@ def main():
             sizes = genome_sizes(None, a.fna_dir) if a.fna_dir else {}
             t["size_mb"] = t["key"].map(sizes)
             if not sizes:
-                print("S3: no genome sizes (give --fna-dir); size and HGT per Mb left empty")
+                print("Genome table: no genome sizes (give --fna-dir); size and HGT per Mb left empty")
         if t.loc[t["key"] == "GCF_000058485", "cluster"].eq("Protofrankia").any():
             raise SystemExit("ERROR: ACN14a (GCF_000058485) is labelled Protofrankia - the cluster file has the "
                              "old, swapped labels. Use clusters_final_109.txt.")
@@ -377,7 +385,7 @@ def main():
                              ("All_genes_on_short_contigs_%", "All genes on contigs < 10 kb (%)")):
                 if src in cc:
                     s3[dst] = k3.map(cc[src]).values
-            print(f"S3: contig check added for {int(k3.isin(cc.index).sum())} genomes")
+            print(f"Genome table: contig check added for {int(k3.isin(cc.index).sum())} genomes")
         sheets["genomes"] = s3
         notes["genomes"] = ("The 109 Frankia genomes analysed, with cluster, CheckM2 quality and genome size, number of "
                                "coding sequences (Bakta), AI-positive candidates and foreign HGT genes (per CDS, per Mb and per "
@@ -386,7 +394,7 @@ def main():
                                "Genomes marked "
                                "'to be deposited' still need a public accession.")
         pending = int((s3["Public accession"] == "to be deposited").sum())
-        print(f"S3: {len(s3)} genomes; {pending} without a public accession yet")
+        print(f"Genome table: {len(s3)} genomes; {pending} without a public accession yet")
 
         rows = []
         for _, r in s3.iterrows():
@@ -411,7 +419,7 @@ def main():
                r"\endhead", r"\bottomrule", r"\endfoot"] + rows + [r"\end{longtable}", r"\end{footnotesize}"]
         (out / "table_S3.tex").write_text("\n".join(tex) + "\n")
     else:
-        print("S3: --counts not given or not found (run fig3_hgt_per_genome.py first); skipped")
+        print("Genome table: --counts not given or not found (run fig3_hgt_per_genome.py first); skipped")
 
     # S4 per-gene inventory
     d = pd.read_csv(a.classified, low_memory=False)
@@ -434,14 +442,14 @@ def main():
         flagged = set(zip(fl["Genome"].map(base), fl["Protein"].astype(str)))
         s4["On HGT-dominated contig"] = [("yes" if (base(g), str(p)) in flagged else "no")
                                          for g, p in zip(s4["Genome"], s4["Locus tag"])]
-        print(f"S4: {int((s4['On HGT-dominated contig'] == 'yes').sum()):,} genes flagged as lying on HGT-dominated contigs")
+        print(f"Gene inventory: {int((s4['On HGT-dominated contig'] == 'yes').sum()):,} genes flagged as lying on HGT-dominated contigs")
     sheets["inventory"] = s4
     notes["inventory"] = ("All 11,794 AI-positive candidates with Alien Index values, AleRax transfer "
                                   "frequencies, donor, classification, orthogroup and pangenome category. HGT classes: "
                                   + "; ".join(f"{k} = {v}" for k, v in S4_CLASS_HELP.items())
                                   + ". Foreign HGT genes (the set analysed in the paper) = foreign_external + "
                                     "foreign_unresolved.")
-    print(f"S4: {len(s4):,} genes, {len(s4.columns)} columns")
+    print(f"Gene inventory: {len(s4):,} genes, {len(s4.columns)} columns")
 
     # S5 COG enrichment
     if a.cog and Path(a.cog).is_file():
@@ -473,9 +481,9 @@ def main():
             lines.append(" & ".join(cell(v) for v in r.values) + r" \\")
         lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
         (out / "table_S5.tex").write_text("\n".join(lines) + "\n")
-        print(f"S5: {len(cog)} categories")
+        print(f"COG table: {len(cog)} categories")
     else:
-        print("S5: --cog not given or not found; skipped")
+        print("COG table: --cog not given or not found; skipped")
 
     if wdir and (wdir / "hgt_where_clusters.tsv").is_file():
         cl = pd.read_csv(wdir / "hgt_where_clusters.tsv", sep="\t").set_index("Cluster")
@@ -528,6 +536,48 @@ def main():
     elif a.hgt_where_dir:
         print("Load table: hgt_where_clusters.tsv not found; skipped")
 
+    # BGCs per genome and category (source data of Fig. 4a,b)
+    if a.bgc_table and Path(a.bgc_table).is_file():
+        bg = pd.read_csv(a.bgc_table, sep="\t")
+        namecol = bg.columns[0]
+        nm, cl = {}, {}
+        if a.names and Path(a.names).is_file():
+            for line in open(a.names):
+                parts = re.split(r"\t|,", line.strip(), maxsplit=1)
+                if len(parts) == 2:
+                    nm[parts[1].strip()] = parts[0].strip()
+        if a.clusters:
+            cl = {base(l.split()[0]): l.split()[-1] for l in open(a.clusters) if l.strip()}
+        acc = bg[namecol].astype(str).str.strip().map(nm)
+        unmatched = bg.loc[acc.isna(), namecol].tolist()
+        cats = [c for c in bg.columns if c not in (namecol, "Total")]
+        bgdf = pd.DataFrame({"Genome": acc.fillna(""), "Strain": bg[namecol],
+                            "Cluster": acc.map(lambda x: cl.get(base(x), "") if isinstance(x, str) else "")})
+        for c in cats:
+            bgdf[c] = bg[c]
+        bgdf["Total"] = bg["Total"] if "Total" in bg else bg[cats].sum(axis=1)
+        bgdf["_r"] = bgdf["Cluster"].map({c: i for i, c in enumerate(CLUSTER_ORDER)}).fillna(9)
+        bgdf = bgdf.sort_values(["_r", "Strain"]).drop(columns="_r")
+        sheets["bgcs"] = bgdf
+        notes["bgcs"] = ("Number of antiSMASH BGC regions per genome by category; hybrid regions are counted under the "
+                         "combination of their categories (e.g. NRPS.PKS). Source data of Fig. 4a,b.")
+        tot = bgdf["Total"]
+        print(f"BGC table: {len(bgdf)} genomes, {int(tot.sum()):,} BGCs, {int(tot.min())}-{int(tot.max())} per genome"
+              + (f"; {len(unmatched)} names not in --names (Genome left empty): {', '.join(map(str, unmatched[:5]))}"
+                 if unmatched else ""))
+        totals = bgdf[cats].sum().sort_values(ascending=False)
+        rows8 = "\n".join(f"{c.replace('.', '--')} & {int(v):,} \\\\".replace(",", "{,}") for c, v in totals.items() if v > 0)
+        tex8 = ["\\begin{table}[htbp]", "\\centering", "\\small",
+                "\\caption{Number of BGCs per category across the " + str(len(bgdf)) + " genomes (" + f"{int(tot.sum()):,}" .replace(",", "{,}")
+                + " BGCs; " + f"{int(tot.min())}--{int(tot.max())}" + " per genome). Hybrid BGCs are listed under the "
+                "combination of their categories. Counts for each genome are in Supplementary\\_Tables.xlsx, sheet S"
+                + str(NEW["bgcs"]) + ".}\\label{tab:S8}",
+                "\\begin{tabular}{lr}", "\\toprule", "\\textbf{Category} & \\textbf{BGCs} \\\\", "\\midrule",
+                rows8, "\\bottomrule", "\\end{tabular}", "\\end{table}"]
+        (out / "table_S8.tex").write_text("\n".join(tex8) + "\n")
+    elif a.bgc_table:
+        print("BGC table: --bgc-table not found; skipped")
+
     sheets["count"] = S6
     notes["count"] = "Orthogroups repeatedly gained (Count) by prevalence class. " + S6_NOTE
 
@@ -539,7 +589,7 @@ def main():
         print(f"Not in the workbook (input missing): {', '.join(missing)}")
     write_workbook(out / "Supplementary_Tables.xlsx", sheets, notes)
     print(f"\nWritten: {out / 'Supplementary_Tables.xlsx'} ({', '.join(sheets)})")
-    for f in ("table_S3.tex", "table_S5.tex", "table_S7.tex"):
+    for f in ("table_S3.tex", "table_S5.tex", "table_S7.tex", "table_S8.tex"):
         if (out / f).exists():
             print(f"Written: {out / f}")
     if a.manuscript and a.manuscript_out:

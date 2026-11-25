@@ -3,10 +3,16 @@
 fig_bgc_cog_panels.py
 
 One multi-panel figure from existing results (nothing is recomputed):
-  a  BGCs per genome, stacked by antiSMASH category, with a cluster strip
+  a  BGCs per genome, stacked by antiSMASH category, with a numbered cluster strip
   b  number of BGCs per category across all genomes
   c  fold enrichment of COG categories among foreign HGT genes
 Panels a and b share one colour per BGC category.
+
+Colours are colour-blind safe:
+  clusters        Okabe-Ito, the same four colours as Fig. 1, with the cluster number (1-4) written
+                  in white into the strip
+  BGC categories  Paul Tol's "muted" scheme (Hybrid and Other in greys)
+  COG classes     Okabe-Ito colours that are not used for the clusters
 
 Inputs
   --bgc-tsv    all_bgcs_mapped.tsv from bigscape_summary.py (columns genome_id, category)
@@ -15,12 +21,12 @@ Inputs
                genomes, orders them by cluster and draws the cluster strip
   --names      genome_name_list_updated.txt (accession -> strain name)
 Output
-  <out>.png (300 dpi), <out>.pdf, <out>.svg
+  <out>.png (600 dpi by default, --dpi), <out>.pdf and <out>.svg (vector; use the PDF in LaTeX)
 
 Usage
   python fig_bgc_cog_panels.py --bgc-tsv all_bgcs_mapped.tsv \
       --cog ../phylogeny_part/cog_enrichment_all_hgt.csv \
-      --clusters ../phylogeny_part/clusters.txt --names genome_name_list_updated.txt
+      --clusters ../phylogeny_part/clusters_final_109.txt --names genome_name_list_updated.txt
 """
 
 import argparse
@@ -43,10 +49,24 @@ COG_SHORT = {
     "P": "Inorganic ion transport", "Q": "Secondary metabolites", "R": "General function prediction",
     "S": "Function unknown",
 }
-SUPERCAT_COLOURS = {"Information Storage": "#4C72B0", "Cellular Processes": "#55A868",
-                    "Metabolism": "#C44E52", "Poorly Characterized": "#8172B2"}
+
+# Okabe-Ito colours; the cluster colours are shared with Fig. 1 (make_itol_datasets.py)
 CLUSTER_ORDER = ["Frankia", "Protofrankia", "Parafrankia", "Pseudofrankia"]
-CLUSTER_LABEL = {"Frankia": "Frankia s. str."}
+CLUSTER_COLOURS = {"Frankia": "#0072B2", "Protofrankia": "#CC79A7", "Parafrankia": "#009E73",
+                   "Pseudofrankia": "#000000"}
+CLUSTER_NUMBER = {"Frankia": 1, "Protofrankia": 2, "Parafrankia": 3, "Pseudofrankia": 4}
+CLUSTER_TEXT = {"Frankia": "$\\it{Frankia}$",
+                "Protofrankia": "$\\it{Ca.}$ Protofrankia/$\\it{Protofrankia}$",
+                "Parafrankia": "$\\it{Parafrankia}$", "Pseudofrankia": "$\\it{Pseudofrankia}$"}
+SUPERCAT_COLOURS = {"Information Storage": "#56B4E9", "Cellular Processes": "#E69F00",
+                    "Metabolism": "#D55E00", "Poorly Characterized": "#BBBBBB"}
+# Paul Tol's "muted" qualitative scheme, designed to stay distinguishable for colour-blind readers
+TOL_MUTED = ["#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499"]
+HYBRID_GREY, OTHER_GREY = "#7A7A7A", "#D0D0D0"
+# used only when more than nine categories are shown (--keep-hybrids): distinct colours, but beyond
+# nine categories no palette stays fully distinguishable for colour-blind readers
+EXTRA_COLOURS = ["#77AADD", "#EE8866", "#EEDD88", "#FFAABB", "#99DDFF", "#BBCC33", "#AAAA00",
+                 "#E69F00", "#56B4E9", "#F0E442", "#D55E00", "#44BB99"]
 
 
 def base(x):
@@ -62,19 +82,18 @@ def italic(name):
     return "$\\it{" + "\\ ".join(t[:k]) + "}$" + ("" if len(t) == k else " " + " ".join(t[k:]))
 
 
+def cluster_label(c):
+    return f"{CLUSTER_NUMBER[c]}  {CLUSTER_TEXT[c]}" if c in CLUSTER_NUMBER else str(c)
+
+
 LETTER_FORMAT = "({})"          # panel labels "(a)", "(b)", "(c)"; set with --letter-format
-
-
-def panel_letter(ax, letter, x=-0.02):
-    ax.text(x, 1.01, LETTER_FORMAT.format(letter), transform=ax.transAxes, fontsize=10, fontweight="bold",
-            va="bottom", ha="right")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bgc-tsv", default="all_bgcs_mapped.tsv")
     ap.add_argument("--cog", default="../phylogeny_part/cog_enrichment_all_hgt.csv")
-    ap.add_argument("--clusters", default="../phylogeny_part/clusters.txt")
+    ap.add_argument("--clusters", default="../phylogeny_part/clusters_final_109.txt")
     ap.add_argument("--names", default="genome_name_list_updated.txt")
     ap.add_argument("--out", default="Figure_bgc_cog")
     ap.add_argument("--letters", default="abc", help="panel letters, e.g. ABC")
@@ -82,6 +101,9 @@ def main():
     ap.add_argument("--fdr", type=float, default=0.05)
     ap.add_argument("--keep-hybrids", action="store_true",
                     help="keep hybrid categories (e.g. NRPS.PKS) separate instead of grouping them as 'Hybrid'")
+    ap.add_argument("--dpi", type=int, default=600, help="PNG resolution (default 600)")
+    ap.add_argument("--strip-gap", type=float, default=0.004,
+                    help="gap between the cluster strip and the bars, as a fraction of the figure width")
     ap.add_argument("--min-bgcs", type=int, default=20,
                     help="categories with fewer BGCs are grouped into 'Other' (default 20)")
     a = ap.parse_args()
@@ -102,6 +124,9 @@ def main():
     if len(clusters) != 109:
         print(f"WARNING: {a.clusters} lists {len(clusters)} genomes, not the 109 analysed ones. "
               "Use the 109-genome cluster file.")
+    unknown = sorted(set(clusters.values()) - set(CLUSTER_ORDER))
+    if unknown:
+        print(f"WARNING: cluster names not recognised (drawn grey, no number): {', '.join(unknown)}")
     dropped = sorted(set(bgc["g"]) - set(clusters))
     if dropped:
         print(f"Genomes with BGCs but missing from {a.clusters} (left out): {', '.join(dropped)}")
@@ -135,11 +160,15 @@ def main():
     per["total"] = per[cats].sum(axis=1)
     per = per.sort_values(["rank", "total"], ascending=[True, False])
     totals = bgc["category"].value_counts()
-    palette = plt.get_cmap("tab20").colors
-    cat_colour = {c: palette[i % len(palette)] for i, c in enumerate(cats)}
-    cat_colour.update({c: col for c, col in (("Hybrid", "#8C8C8C"), ("Other", "#D0D0D0")) if c in cat_colour})
-    if len(cats) > len(palette):
-        print(f"WARNING: {len(cats)} categories but only {len(palette)} distinct colours; raise --min-bgcs")
+    named = [c for c in cats if c not in ("Hybrid", "Other")]
+    palette = TOL_MUTED + EXTRA_COLOURS
+    cat_colour = {c: palette[i % len(palette)] for i, c in enumerate(named)}
+    cat_colour.update({"Hybrid": HYBRID_GREY, "Other": OTHER_GREY})
+    if len(named) > len(TOL_MUTED):
+        print(f"NOTE: {len(named)} categories; the first {len(TOL_MUTED)} use the colour-blind-safe scheme, the rest "
+              "extra colours that colour-blind readers may not tell apart")
+    if len(named) > len(palette):
+        print(f"WARNING: {len(named)} categories but {len(palette)} colours; colours repeat - raise --min-bgcs")
 
     cog = pd.read_csv(a.cog)
     cog = cog.sort_values("Fold_Enrichment").reset_index(drop=True)
@@ -169,10 +198,19 @@ def main():
     ax_a.grid(axis="x", color="#E5E5E5", linewidth=0.5)
     ax_a.set_axisbelow(True)
 
-    # cluster strip with genome names
-    clus_col = {"Frankia": "#E41A1C", "Protofrankia": "#984EA3", "Parafrankia": "#4DAF4A", "Pseudofrankia": "#377EB8"}
-    for i, c in enumerate(per["cluster"]):
-        ax_strip.add_patch(plt.Rectangle((0, i - 0.5), 1, 1, color=clus_col.get(c, "#999999"), linewidth=0))
+    # cluster strip with genome names and the cluster number in each block
+    clist = list(per["cluster"])
+    for i, c in enumerate(clist):
+        ax_strip.add_patch(plt.Rectangle((0, i - 0.5), 1, 1, color=CLUSTER_COLOURS.get(c, "#999999"), linewidth=0))
+    i = 0
+    while i < len(clist):
+        j = i
+        while j + 1 < len(clist) and clist[j + 1] == clist[i]:
+            j += 1
+        if clist[i] in CLUSTER_NUMBER:
+            ax_strip.text(0.5, (i + j) / 2, str(CLUSTER_NUMBER[clist[i]]), ha="center", va="center",
+                          color="white", fontsize=7, fontweight="bold")
+        i = j + 1
     ax_strip.set_xlim(0, 1)
     ax_strip.set_xticks([])
     ax_strip.set_yticks(y)
@@ -180,9 +218,9 @@ def main():
     ax_strip.tick_params(axis="y", length=0, pad=1.5)
     for s in ax_strip.spines.values():
         s.set_visible(False)
-    ax_a.legend(handles=[Patch(color=clus_col[c], label=italic(CLUSTER_LABEL.get(c, c))) for c in CLUSTER_ORDER],
-                loc="upper center", bbox_to_anchor=(0.5, -0.045), ncol=2, fontsize=6, frameon=False,
-                handlelength=1.2, columnspacing=1.0)
+    ax_a.legend(handles=[Patch(color=CLUSTER_COLOURS[c], label=cluster_label(c)) for c in CLUSTER_ORDER],
+                title="Cluster", title_fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.045), ncol=2,
+                fontsize=6, frameon=False, handlelength=1.2, columnspacing=1.0)
 
     # b: BGC categories
     order_b = totals.sort_values().index
@@ -219,20 +257,25 @@ def main():
                 loc="upper center", bbox_to_anchor=(0.3, -0.09), ncol=2, fontsize=6, frameon=False,
                 handlelength=1.2, columnspacing=1.0)
 
-    # panel letters: placed after the layout is final, (a) and (b) on the same line
+    # final layout: freeze it, then move the cluster strip right up to the bars
     fig.canvas.draw()
     fig.set_layout_engine("none")
+    pa_, ps_ = ax_a.get_position(), ax_strip.get_position()
+    ax_strip.set_position([pa_.x0 - a.strip_gap - ps_.width, pa_.y0, ps_.width, pa_.height])
+    fig.canvas.draw()
+
+    # panel letters: (a) and (b) on the same line
     pa, pb, pc = ax_strip.get_tightbbox(), ax_b.get_position(), ax_c.get_position()
     inv = fig.transFigure.inverted()
     xa = inv.transform((pa.x0, 0))[0]
     xb = inv.transform((ax_b.get_tightbbox().x0, 0))[0]
     xc = inv.transform((ax_c.get_tightbbox().x0, 0))[0]
     top = max(pb.y1, ax_strip.get_position().y1) + 0.012
-    for x, y, letter in ((xa, top, a.letters[0]), (xb, top, a.letters[1]), (xc, pc.y1 + 0.012, a.letters[2])):
-        fig.text(x, y, LETTER_FORMAT.format(letter), fontsize=10, fontweight="bold", ha="left", va="bottom")
+    for x, yy, letter in ((xa, top, a.letters[0]), (xb, top, a.letters[1]), (xc, pc.y1 + 0.012, a.letters[2])):
+        fig.text(x, yy, LETTER_FORMAT.format(letter), fontsize=10, fontweight="bold", ha="left", va="bottom")
 
     for ext in ("png", "pdf", "svg"):
-        fig.savefig(f"{a.out}.{ext}", dpi=300, bbox_inches="tight")
+        fig.savefig(f"{a.out}.{ext}", dpi=a.dpi, bbox_inches="tight")
     print(f"Written: {a.out}.png / .pdf / .svg")
 
 

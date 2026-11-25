@@ -224,7 +224,7 @@ def main():
 
     ax.set_aspect("equal")
     ax.set_title(
-        "Taxonomic origin of confirmed foreign HGT donors\n"
+        "Taxonomic origin of putative foreign HGT donors\n"
         f"(phylum \u2192 family \u2192 genus; slices below {MIN_PHYLUM_PCT}% / {MIN_FAMILY_PCT}% / "
         f"{MIN_GENUS_PCT}% collapsed to \"Other\")",
         fontsize=13, fontweight="bold", pad=20,
